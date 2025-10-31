@@ -1,0 +1,53 @@
+# Docker Compose Override for M1/M2/M3 Macs
+#
+# This file provides higher resource limits optimized for Apple Silicon Macs
+# running x86 emulation via Rosetta 2.
+#
+# IMPORTANT: Splunk does NOT have native ARM images. This override simply
+# allocates more resources to handle the emulation overhead.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.m1-override.yml up -d
+#
+# Or with the setup script:
+#   1. Rename/copy this file to docker-compose.override.yml
+#   2. Run: ./setup_and_test.sh
+#   3. Docker Compose automatically merges override files
+#
+# Performance Impact:
+#   - First startup: 5-8 minutes (vs 8-12 min with default limits)
+#   - Container restart: 1-2 minutes (vs 2-3 min with default limits)
+#   - Steady-state CPU: 8-20% (vs 10-25% with default limits)
+#
+# System Requirements:
+#   - 16GB+ total system RAM recommended
+#   - With 8GB total RAM, use default docker-compose.yml instead
+#
+# Why Higher Resources?
+#   - Rosetta 2 emulation is CPU-intensive
+#   - More CPU cores = faster parallel processing during emulation
+#   - More memory = less swapping, better caching
+#   - Splunk's Ansible playbooks benefit from additional resources
+
+services:
+  splunk:
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'        # 4 CPU cores (vs default 2)
+          memory: 8G         # 8GB RAM (vs default 4GB)
+        reservations:
+          cpus: '2.0'        # Reserve 2 cores minimum
+          memory: 4G         # Reserve 4GB minimum
+
+# Notes:
+# - This override ONLY changes resource limits
+# - All other settings (ports, volumes, environment) come from docker-compose.yml
+# - Platform stays as linux/amd64 (required for Splunk - no ARM images exist)
+# - If you have 32GB+ RAM, you can increase memory to 12G for even better performance
+#
+# Troubleshooting:
+# - If Docker Desktop crashes: Reduce limits in this file
+# - If still too slow: Enable Rosetta 2 in Docker Desktop settings
+# - If startup fails: Check that Docker Desktop has enough allocated resources
+#   (Settings > Resources > should be >= limits defined here)

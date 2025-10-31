@@ -1,0 +1,59 @@
+# Splunk Enterprise Docker Compose - Unified Configuration
+#
+# Password Options:
+#   1. Create .env file with: SPLUNK_PASSWORD=YourPassword123!
+#   2. Run ./setup_secrets.sh (creates .env with strong password)
+#   3. Use default password: Change@123! (if no .env file)
+#
+# For production with Docker secrets, see: docker-compose.secrets.yml
+#
+# Quick start:
+#   sudo docker compose up -d
+#   OR
+#   ./setup_and_test.sh (handles password, testing, and validation)
+
+services:
+  splunk:
+    image: splunk/splunk:latest
+    container_name: splunk-enterprise
+    hostname: splunk
+    platform: linux/amd64
+    environment:
+      - SPLUNK_START_ARGS=--accept-license
+      - SPLUNK_GENERAL_TERMS=--accept-sgt-current-at-splunk-com
+      # Reads from .env file if exists, otherwise uses defaults
+      - SPLUNK_PASSWORD=${SPLUNK_PASSWORD:-Change@123!}
+      - SPLUNK_HEC_TOKEN=${SPLUNK_HEC_TOKEN:-splunk-hec-token-12345}
+      # Uncomment the following if you encounter KVStore upgrade issues:
+      # - SPLUNK_DISABLE_KVSTORE=true
+    ports:
+      - "8000:8000"       # Splunk Web UI
+      - "8088:8088"       # HTTP Event Collector
+      - "514:514/tcp"     # Syslog TCP (requires sudo/admin)
+      - "514:514/udp"     # Syslog UDP (requires sudo/admin)
+      - "9997:9997"       # Splunk forwarder
+    volumes:
+      - splunk-data:/opt/splunk/var
+      - splunk-etc:/opt/splunk/etc
+    # Resource limits prevent Docker from consuming all system resources
+    # Why these limits exist:
+    #   1. M1/M2/M3 Macs run Splunk via Rosetta 2 emulation (CPU-intensive)
+    #   2. Without limits, Docker can freeze your entire system during startup
+    #   3. These limits balance performance with system stability
+    #
+    # For better M1 performance, use: docker-compose.m1-override.yml
+    # For production, adjust based on your server's total resources
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'        # Max 2 CPU cores (prevents system lockup)
+          memory: 4G         # Max 4GB RAM
+        reservations:
+          memory: 2G         # Reserve 2GB minimum
+    restart: unless-stopped
+
+volumes:
+  splunk-data:
+    driver: local
+  splunk-etc:
+    driver: local
